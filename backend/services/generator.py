@@ -7,7 +7,7 @@ from models import Job, Thumbnail
 from services.cloudflare_service import generate_thumbnail
 from services.imagekit_service import upload_file
 
-logger = logging.getLogger(_name_)
+logger = logging.getLogger(__name__)
 
 STYLES = {
     "bold_dramatic": (
@@ -81,7 +81,7 @@ async def generate_single_thumbnail(thumbnail_id: str, prompt:str, headshot_url:
             url = upload_file(
                 file_bytes=image_byte,
                 file_name=f"{thumbnail_id}",
-                folder_path=f"thumbnails/{job_id}/"
+                folder=f"/thumbnails/{job_id}/"
             )
     # in db save the url and mark as uploaded 
             with Session(engine) as session:
@@ -95,7 +95,7 @@ async def generate_single_thumbnail(thumbnail_id: str, prompt:str, headshot_url:
             logger.error(f"Error generating thumbnail in id {thumbnail_id} : {e}")
             with Session(engine) as session:
                 thumb = session.get(Thumbnail, thumbnail_id)
-                thumb.status = "error"
+                thumb.status = "failed"
                 thumb.error_message = str(e)[:500]
                 session.add(thumb)
                 session.commit()
@@ -111,7 +111,7 @@ async def process_job(job_id: str):
         job = session.get(Job, job_id)
         job.status = "processing"
         prompt = job.prompt
-        headshot_url: job.headshot_url
+        headshot_url = job.headshot_url
         session.add(job)
         session.commit()
 
@@ -119,11 +119,11 @@ async def process_job(job_id: str):
             select(Thumbnail).where(Thumbnail.job_id == job_id)
         ).all()
 
-        thumbnails_ids = [t.ids for t in thumbnails]
+        thumbnails_ids = [t.id for t in thumbnails]
 
         tasks = [
             generate_single_thumbnail(tid, prompt, headshot_url)
-            for tid in thumbnails
+            for tid in thumbnails_ids
         ]
 
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -136,4 +136,4 @@ async def process_job(job_id: str):
             job = session.get(Job, job_id)
             job.status = "failed" if all_failed else "completed" 
             session.add(job)
-            session.commmit()
+            session.commit()

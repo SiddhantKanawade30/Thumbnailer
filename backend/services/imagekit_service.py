@@ -1,16 +1,16 @@
 from imagekitio import ImageKit
 from config import IMAGE_KIT_PRIVATE_KEY, IMAGE_KIT_URL_ENDPOINT
 
-ImageKit = ImageKit(private_key=IMAGE_KIT_PRIVATE_KEY)
+imagekit = ImageKit(private_key=IMAGE_KIT_PRIVATE_KEY)
 
 def upload_file(file_bytes: bytes, file_name:str, folder:str, content_type: str="image/png") -> str:
     """Upload a file to imagekit and return the CDN URL."""
     result = imagekit.files.upload(
-    file=(file_bytes, file_name, content_type),
-    file_name=file_name,
-    folder=folder,
-    is_private_file=False,
-    use_unique_file_name=True
+        file=(file_name, file_bytes, content_type),
+        file_name=file_name,
+        folder=folder,
+        is_private_file=False,
+        use_unique_file_name=True,
     )
 
     return result.url
@@ -18,7 +18,7 @@ def upload_file(file_bytes: bytes, file_name:str, folder:str, content_type: str=
 def get_varients(base_url: str) -> dict:
     """Return 3 sizes varients URLs using imagekit transformations."""
     return{
-        "youtube": f"{base_url}?tr=w-1280, h-720, c-maintain_ratio, fo-auto",
-        "shorts" : f"{base_url}?tr=w-1080, h-1920, c-maintain_ratio, fo-auto",
-        "square" : f"{base_url}?tr=w-1080, h-1080, c-maintain_ratio, fo-auto"
+        "youtube": f"{base_url}?tr=w-1280,h-720,c-maintain_ratio,fo-auto",
+        "shorts" : f"{base_url}?tr=w-1080,h-1920,c-maintain_ratio,fo-auto",
+        "square" : f"{base_url}?tr=w-1080,h-1080,c-maintain_ratio,fo-auto"
     }

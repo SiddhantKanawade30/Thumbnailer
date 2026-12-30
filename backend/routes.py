@@ -27,7 +27,7 @@ class CreateJobResponse(BaseModel):
     job_id: str
 
 class ThumbnailResponse(BaseModel):
-    id: int
+    id: str
     style_name: str
     status : str
     imagekit_url : str | None = None
@@ -35,7 +35,7 @@ class ThumbnailResponse(BaseModel):
     variants : dict | None = None
 
 class JobResponse(BaseModel):
-    id: int
+    id: str
     prompt: str
     num_thumbnails: int
     headshot_url: str
@@ -65,7 +65,7 @@ async def create_job(request: createJobRequest, session: Session = Depends(get_s
     )
     session.add(job)
 
-    styles = STYLE_ORDER[:request.num_thumbnails]
+    styles = STYLE_ORDER[:request.thumbnail_no]
 
     for style in styles:
         thumb = Thumbnail(job_id=job.id, style_name=style)
@@ -89,26 +89,25 @@ def get_job(job_id: str, session: Session = Depends(get_session)):
 
     for t in thumbnails:
         varients = get_varients(t.imagekit_url) if t.imagekit_url else None
-        thumb_response.apped(
+        thumb_response.append(
             ThumbnailResponse(
                 id=t.id,
                 style_name=t.style_name,
                 status=t.status,
                 imagekit_url=t.imagekit_url,
                 error_message=t.error_message,
-                variants=t.variants
-
+                variants=varients
             )
         )
 
-        return JobResponse(
-            id=job.id,
-            prompt=job.prompt,
-            num_thumbnails=job.num_thumbnails,
-            headshot_url=job.headshot_url,
-            status=job.status,
-            thumbnails=thumb_response
-        )
+    return JobResponse(
+        id=job.id,
+        prompt=job.prompt,
+        num_thumbnails=job.num_thumbnails,
+        headshot_url=job.headshot_url,
+        status=job.status,
+        thumbnails=thumb_response
+    )
 
 @router.get("/jobs/{job_id}/stream")
 async def stream_job(job_id: str):
@@ -120,7 +119,7 @@ async def stream_job(job_id: str):
             with Session(engine) as session:
                 job=session.get(Job, job_id)
                 if not job:
-                    yield f"event: error\n data:{json.dumps({'error': "Job not found"})}"
+                    yield f"event: error\ndata: {json.dumps({'error': 'Job not found'})}\n\n"
                     return
                 thumbnails = session.exec(
                     select(Thumbnail).where(Thumbnail.job_id == job_id)
@@ -138,7 +137,7 @@ async def stream_job(job_id: str):
                             "varients": varients
                         })
 
-                        yield f"events: thumbnail_ready\n data : {data}"
+                        yield f"event: thumbnail_ready\ndata: {data}\n\n"
                         sent_thumbnails.add(t.id)
 
                     elif t.status == "failed":
@@ -148,14 +147,14 @@ async def stream_job(job_id: str):
                             "error": t.error_message,
                         })
 
-                        yield f"events: thumbnail_failed\n data : {data}"
+                        yield f"event: thumbnail_failed\ndata: {data}\n\n"
                         sent_thumbnails.add(t.id)
 
-                    all_done = all(t.status in ("uploaded", "failed") for t in thumbnails)
-                    if all_done and len(sent_thumbnails) == len(thumbnails):
-                        data = json.dumps({"job_id": job_id, "status": job.status})
-                        yield f"event: job_completed\n data:{data}"
-                        return
+                all_done = all(t.status in ("uploaded", "failed") for t in thumbnails)
+                if all_done and len(sent_thumbnails) == len(thumbnails):
+                    data = json.dumps({"job_id": job_id, "status": job.status})
+                    yield f"event: job_completed\ndata: {data}\n\n"
+                    return
 
                 await asyncio.sleep(1.5)
 
