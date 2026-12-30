@@ -4,6 +4,8 @@ An AI-powered YouTube thumbnail creator built with **Cloudflare Workers AI** (te
 
 > This is my first application built using **FastAPI**.
 
+<img width="1782" height="903" alt="image" src="https://github.com/user-attachments/assets/5193c8aa-93fb-4482-8f71-d12b631a541a" />
+
 ---
 
 ## Overview
@@ -15,7 +17,9 @@ Built with **FastAPI**, **SQLModel** (SQLite), **Cloudflare Workers AI**, and **
 - **AI Provider — Cloudflare Workers AI (`services/cloudflare_service.py`, `services/generator.py`)**:
   - **Prompt Reasoning**: Uses `@cf/meta/llama-3.3-70b-instruct-fp8-fast` (with `@cf/qwen/qwen3.8-27b` fallback) as an art director to plan headline text, domain logos/props, and spatial layout from a short user prompt.
   - **Text-to-Image & Image-to-Image Generation**: Uses `@cf/black-forest-labs/flux-2-klein-4b` combining the reasoned text prompt with the resized reference headshot (`image-to-image`) to generate 1–3 thumbnails per run across 5 selectable styles (`bold_dramatic`, `clean_minimal`, `vibrant_energetic`, `tech_futuristic`, `warm_storytelling`).
+   
 - **Image Storage & CDN — ImageKit (`services/imagekit_service.py`)**: Uploads both user-submitted reference headshots and AI-generated thumbnails directly to **ImageKit**, and generates transformed URLs for YouTube (`1280×720`), Shorts (`1080×1920`), and Square (`1080×1080`) formats.
+  
 - **API & Streaming (`main.py`, `routes.py`)**: Endpoints for headshot upload (`POST /api/upload-headshot`), job creation (`POST /api/jobs`), job lookup (`GET /api/jobs/{job_id}`), and real-time Server-Sent Events (`GET /api/jobs/{job_id}/stream`).
 - **Persistence (`models.py`, `database.py`, `config.py`)**: Stores `Job` and `Thumbnail` records in SQLite (`thumbnailbuilder.db`).
 
