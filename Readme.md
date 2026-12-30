@@ -3,6 +3,7 @@
 An AI-powered YouTube thumbnail creator built with **Cloudflare Workers AI** (text-to-image & image-to-image generation) and **ImageKit** (image storage and CDN transformations). Upload a reference headshot, enter an image prompt, and generate 1–3 studio-grade thumbnails across selectable visual styles and aspect ratios.
 
 > This is my first application built using **FastAPI**.
+> Built for learning purposes.
 
 <img width="1782" height="903" alt="image" src="https://github.com/user-attachments/assets/5193c8aa-93fb-4482-8f71-d12b631a541a" />
 
