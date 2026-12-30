@@ -1,4 +1,4 @@
-# Thumbniler
+# Thumbnailer
 
 An AI-powered YouTube thumbnail creator built with **Cloudflare Workers AI** (text-to-image & image-to-image generation) and **ImageKit** (image storage and CDN transformations). Upload a reference headshot, enter an image prompt, and generate 1–3 studio-grade thumbnails across selectable visual styles and aspect ratios.
 
