@@ -26,6 +26,7 @@ export interface CreateJobPayload {
   prompt: string;
   thumbnail_no: number;
   headshot_url: string;
+  styles?: ThumbnailStyleId[];
 }
 
 export interface CreateJobResponse {

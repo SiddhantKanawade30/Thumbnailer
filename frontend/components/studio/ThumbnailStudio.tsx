@@ -17,8 +17,8 @@ export function ThumbnailStudio() {
     setPrompt,
     thumbnailCount,
     setThumbnailCount,
-    activeStyleId,
-    setActiveStyleId,
+    selectedStyles,
+    toggleStyle,
     jobId,
     jobStatus,
     thumbnails,
@@ -33,6 +33,7 @@ export function ThumbnailStudio() {
   const canGenerate =
     Boolean(headshotUrl) &&
     prompt.trim().length > 0 &&
+    selectedStyles.length === thumbnailCount &&
     !isUploadingHeadshot &&
     !isGenerating;
 
@@ -117,8 +118,8 @@ export function ThumbnailStudio() {
             <StyleSelector
               count={thumbnailCount}
               onCountChange={setThumbnailCount}
-              activeStyleId={activeStyleId}
-              onSelectStyle={setActiveStyleId}
+              selectedStyles={selectedStyles}
+              onToggleStyle={toggleStyle}
               disabled={isGenerating}
             />
 

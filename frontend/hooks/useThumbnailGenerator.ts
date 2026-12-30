@@ -27,8 +27,8 @@ export interface UseThumbnailGeneratorReturn {
   setPrompt: (value: string) => void;
   thumbnailCount: number;
   setThumbnailCount: (count: number) => void;
-  activeStyleId: ThumbnailStyleId;
-  setActiveStyleId: (id: ThumbnailStyleId) => void;
+  selectedStyles: ThumbnailStyleId[];
+  toggleStyle: (id: ThumbnailStyleId) => void;
   jobId: string | null;
   jobStatus: JobStatus | "idle";
   thumbnails: ThumbnailItem[];
@@ -40,10 +40,10 @@ export interface UseThumbnailGeneratorReturn {
   resetJob: () => void;
 }
 
-function buildPendingPlaceholders(count: number): ThumbnailItem[] {
-  return THUMBNAIL_STYLES.slice(0, count).map((style, index) => ({
-    id: `pending-${style.id}-${index}`,
-    style_name: style.id,
+function buildPendingPlaceholders(styles: ThumbnailStyleId[]): ThumbnailItem[] {
+  return styles.map((styleId, index) => ({
+    id: `pending-${styleId}-${index}`,
+    style_name: styleId,
     status: "generating",
     imagekit_url: null,
     error_message: null,
@@ -64,8 +64,9 @@ export function useThumbnailGenerator(): UseThumbnailGeneratorReturn {
 
   const [prompt, setPrompt] = useState("");
   const [thumbnailCount, setThumbnailCountState] = useState<number>(3);
-  const [activeStyleId, setActiveStyleId] =
-    useState<ThumbnailStyleId>("bold_dramatic");
+  const [selectedStyles, setSelectedStyles] = useState<ThumbnailStyleId[]>(() =>
+    THUMBNAIL_STYLES.slice(0, 3).map((s) => s.id)
+  );
 
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobStatus, setJobStatus] = useState<JobStatus | "idle">("idle");
@@ -99,7 +100,41 @@ export function useThumbnailGenerator(): UseThumbnailGeneratorReturn {
   const setThumbnailCount = useCallback((count: number) => {
     const clamped = Math.max(MIN_THUMBNAILS, Math.min(MAX_THUMBNAILS, count));
     setThumbnailCountState(clamped);
+    setSelectedStyles((prev) => {
+      if (prev.length > clamped) {
+        return prev.slice(0, clamped);
+      }
+      if (prev.length < clamped) {
+        const next = [...prev];
+        for (const style of THUMBNAIL_STYLES) {
+          if (next.length >= clamped) break;
+          if (!next.includes(style.id)) {
+            next.push(style.id);
+          }
+        }
+        return next;
+      }
+      return prev;
+    });
   }, []);
+
+  const toggleStyle = useCallback(
+    (id: ThumbnailStyleId) => {
+      setSelectedStyles((prev) => {
+        if (thumbnailCount === 1) {
+          return [id];
+        }
+        if (prev.includes(id)) {
+          return prev.filter((item) => item !== id);
+        }
+        if (prev.length < thumbnailCount) {
+          return [...prev, id];
+        }
+        return [...prev.slice(0, thumbnailCount - 1), id];
+      });
+    },
+    [thumbnailCount]
+  );
 
   const clearHeadshot = useCallback(() => {
     if (previewUrlRef.current) {
@@ -112,42 +147,39 @@ export function useThumbnailGenerator(): UseThumbnailGeneratorReturn {
     setUploadError(null);
   }, []);
 
-  const selectHeadshot = useCallback(
-    async (file: File) => {
-      if (!file.type.startsWith("image/")) {
-        setUploadError("Please select a valid image file (PNG, JPG, or WEBP).");
-        return;
-      }
-      if (file.size > MAX_FILE_SIZE_BYTES) {
-        setUploadError("Image must be 10 MB or smaller.");
-        return;
-      }
+  const selectHeadshot = useCallback(async (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Please select a valid image file (PNG, JPG, or WEBP).");
+      return;
+    }
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      setUploadError("Image must be 10 MB or smaller.");
+      return;
+    }
 
-      if (previewUrlRef.current) {
-        URL.revokeObjectURL(previewUrlRef.current);
-      }
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
 
-      const objectUrl = URL.createObjectURL(file);
-      previewUrlRef.current = objectUrl;
-      setHeadshotFile(file);
-      setHeadshotPreviewUrl(objectUrl);
-      setHeadshotUrl(null);
-      setUploadError(null);
-      setIsUploadingHeadshot(true);
+    const objectUrl = URL.createObjectURL(file);
+    previewUrlRef.current = objectUrl;
+    setHeadshotFile(file);
+    setHeadshotPreviewUrl(objectUrl);
+    setHeadshotUrl(null);
+    setUploadError(null);
+    setIsUploadingHeadshot(true);
 
-      try {
-        const res = await uploadHeadshot(file);
-        setHeadshotUrl(res.url);
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to upload headshot.";
-        setUploadError(message);
-      } finally {
-        setIsUploadingHeadshot(false);
-      }
-    },
-    []
-  );
+    try {
+      const res = await uploadHeadshot(file);
+      setHeadshotUrl(res.url);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to upload headshot.";
+      setUploadError(message);
+    } finally {
+      setIsUploadingHeadshot(false);
+    }
+  }, []);
 
   const resetJob = useCallback(() => {
     stopStreams();
@@ -164,20 +196,27 @@ export function useThumbnailGenerator(): UseThumbnailGeneratorReturn {
       return;
     }
     if (!trimmedPrompt) {
-      setGenerationError("Enter a prompt describing your thumbnail.");
+      setGenerationError("Enter an image prompt describing your thumbnail.");
+      return;
+    }
+    if (selectedStyles.length !== thumbnailCount) {
+      setGenerationError(
+        `Select ${thumbnailCount} ${thumbnailCount === 1 ? "style" : "styles"} to continue.`
+      );
       return;
     }
 
     stopStreams();
     setGenerationError(null);
     setJobStatus("pending");
-    setThumbnails(buildPendingPlaceholders(thumbnailCount));
+    setThumbnails(buildPendingPlaceholders(selectedStyles));
 
     try {
       const { job_id } = await createJob({
         prompt: trimmedPrompt,
         thumbnail_no: thumbnailCount,
         headshot_url: headshotUrl,
+        styles: selectedStyles,
       });
 
       setJobId(job_id);
@@ -281,7 +320,7 @@ export function useThumbnailGenerator(): UseThumbnailGeneratorReturn {
       setJobStatus("failed");
       setThumbnails([]);
     }
-  }, [headshotUrl, prompt, stopStreams, thumbnailCount]);
+  }, [headshotUrl, prompt, selectedStyles, stopStreams, thumbnailCount]);
 
   const isGenerating = jobStatus === "pending" || jobStatus === "processing";
 
@@ -295,8 +334,8 @@ export function useThumbnailGenerator(): UseThumbnailGeneratorReturn {
     setPrompt,
     thumbnailCount,
     setThumbnailCount,
-    activeStyleId,
-    setActiveStyleId,
+    selectedStyles,
+    toggleStyle,
     jobId,
     jobStatus,
     thumbnails,

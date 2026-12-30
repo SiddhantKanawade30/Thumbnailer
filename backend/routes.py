@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 from database import get_session
 from models import Job, Thumbnail
 
-from services.generator import STYLE_ORDER, process_job
+from services.generator import STYLES, STYLE_ORDER, process_job
 from services.imagekit_service import upload_file, get_varients
 
 logger = logging.getLogger(__name__)
@@ -22,6 +22,7 @@ class createJobRequest(BaseModel):
     prompt : str
     thumbnail_no : int
     headshot_url : str
+    styles : list[str] | None = None
 
 class CreateJobResponse(BaseModel):
     job_id: str
@@ -65,7 +66,21 @@ async def create_job(request: createJobRequest, session: Session = Depends(get_s
     )
     session.add(job)
 
-    styles = STYLE_ORDER[:request.thumbnail_no]
+    if request.styles is not None:
+        if len(request.styles) != request.thumbnail_no:
+            raise HTTPException(
+                status_code=400,
+                detail="Number of selected styles must match thumbnail_no",
+            )
+        invalid_styles = [s for s in request.styles if s not in STYLES]
+        if invalid_styles:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Invalid style(s): {', '.join(invalid_styles)}",
+            )
+        styles = request.styles
+    else:
+        styles = STYLE_ORDER[:request.thumbnail_no]
 
     for style in styles:
         thumb = Thumbnail(job_id=job.id, style_name=style)

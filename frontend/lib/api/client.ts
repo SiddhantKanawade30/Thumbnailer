@@ -49,6 +49,7 @@ export async function createJob(
       prompt: payload.prompt,
       thumbnail_no: payload.thumbnail_no,
       headshot_url: payload.headshot_url,
+      ...(payload.styles ? { styles: payload.styles } : {}),
     }),
   });
 
